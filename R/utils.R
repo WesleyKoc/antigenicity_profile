@@ -80,21 +80,6 @@ predict_antigenicity <- function(sample_AA, header, vax_strain, cir_strain){
   temp_out <- "result/tmp/aligned.fasta"
   sample_AA <- translate_AA(readDNAStringSet("result/consensus/draft_segment_4.fasta"))
   
-  # Target
-  if (identical(input$vaxtype, "1")) {
-    req(input$vax_fastafiles)
-    vaccine_strain <- readAAStringSet(input$vax_fastafiles$datapath) [1]
-  }else {
-    vax_id <- input$vaccine_strain
-    vacx <- readAAStringSet(paste0("data/02_vaccine_strain/",type,".fasta"))
-    vax_id_clean <- sub("^>", "", vax_id)
-    vaccine_strain <- vacx[vax_id_clean]
-  }
-  names(vaccine_strain) <- "reference"
-  
-  # Circulating strain
-  cir_strain <- readAAStringSet(paste0("data/04_circulating_strain/",type,".fasta"))
-  cir_strain <- cir_strain[sample(length(cir_strain), 100)]
   
   writeXStringSet(c(sample_AA,vaccine_strain,cir_strain), temp_in)
   
