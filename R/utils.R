@@ -10,6 +10,25 @@ normalize_date <- function(x) {
   return(x_edit)
 }
 
+read_multifasta <- function(path) {
+  lines <- readLines(path, warn=FALSE)
+  lines <- lines[nzchar(trimws(lines))]
+  isa_header <- startsWith(lines,">")
+  greppedheaders <- cumsum(isa_header)
+  sequences <- tapply(lines[!isa_header], greppedheaders[!isa_header],paste0,collapse="")
+  headers <- lines[isa_header] |>
+    sub("^>","",x=_) |>
+    gsub("\\s+","_",x=_) |>
+    gsub("\\|+","_",x=_) |> 
+    make.unique(sep="_")
+  real_seqs <- nzchar(sequences) & !grepl("[^ATGCRYSWKMBDHVNatgcryswkmbdhvn]", sequences)
+  seq_heads <- list(headers = headers, real_seqs = real_seqs)
+  virus_seqset <- DNAStringSet(seq_heads[real_seqs])
+  names(virus_seqset) <- seq_heads$headers
+  return(virus_seqset)
+}
+
+
 get_fasta_headers <- function(path) {
   lines <- readLines(path, warn = FALSE)
   headers <- lines[startsWith(lines,">")]
