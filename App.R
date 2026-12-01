@@ -1,9 +1,7 @@
 #TODO
-#PRIORITY: clarify what vaccine efficacy actually means + the R^2 of the equations used
 #Allow users to input multiple virus with only 1 vaccine at once
 #Error messages
-#Add southern hemisphere vaccine and circulating viruses sorted by year to be option for selection
-##Have 1 minimisable menu showing different dropdown menus showing each year --> each dropdown menu will reveal all the recommended vaccines by WHO for that year --> select whichever vaccine you want from them, but only 1
+#Add southern hemisphere circulating viruses sorted by year to be option for selection
 ##Have 1 minimisable menu showing different dropdown menus showing each year --> each dropdown menu will reveal all the noted circulating viruses by WHO for that year --> select whichever vaccine you want from them via checkbox
 ###Next to each dropdown menu showing each year, there's a checkbox that allows users to select by the whole year instead of by the specific strain
 #Change font sizes of the buttons and text output, needs to be bigger
@@ -109,19 +107,20 @@ ui <- fluidPage(
                                tags$br(),
                                "It represents the relative reduction in infection rate between two groups",
                                brrep(30),
-                               "Por Ejemplo: Given a population of 200 people, if 100 people get the vaccine and 100 similar people don't, and 20 of the unvaccinated get sick but only 10 of the vaccinated do, the efficacy is 50%"))
+                               "For Example: Given a population of 200 people, if 100 people get the vaccine and 100 similar people don't, and 20 of the unvaccinated get sick but only 10 of the vaccinated do, the efficacy is 50%"))
                        ),
                        br(),
                        fluidRow(
                          column(
-                           width = 5,
+                           width = 6,
                            br(),
                            radioButtons(inputId = "radio", label = "Analysis Type", 
                                          choices = list( "Genome Assembly with Antigenicity Prediction" = 1, "Antigenicity Prediction Only" = 2),
                            )
                          ),
                          column(
-                           width = 3,
+                           width = 6,
+                           br(),
                            conditionalPanel(
                              condition = "input.radio == 1",
                              fileInput("fastq_files", "Upload FASTQ File", multiple = FALSE,
@@ -138,14 +137,40 @@ ui <- fluidPage(
                            )
                          ),
                          column(
-                           width = 5,
+                           width = 6,
+                           br(),
+                           div(class = "accordion",
+                             div(class="accordion-item",
+                                 h1(class="accordion-header",
+                                    id="headingOne",
+                                    tags$button(type="button", class="accordion-button", style = "font-size: 1rem; font-weight: 600;", `data-bs-toggle` = "collapse", `data-bs-target` = "#collapseOne", `aria-expanded`="false", `aria-controls`  = "collapseOne", "WHO reference strains")
+                                    ),
+                                 conditionalPanel(
+                                   condition = "input.radio == 2",
+                                   div(id="collapseOne", class="accordion-collapse collapse show", `aria-labelledby`="headingOne",
+                                       div(class="accordion-body",
+                                           selectInput(
+                                             inputId="ref_vaxstrain",
+                                             label="Choose WHO reference virus strain(s)",
+                                             choices = list("tbd" = "tbd", "tbd1" = "tbd2"),
+                                             selected = NULL,
+                                             multiple = TRUE,
+                                             selectize = TRUE)
+                                           )
+                                       )
+                                   )
+                                 )
+                             )
+                           ),
+                         column(
+                           width = 6,
                            br(),
                            radioButtons( inputId = "vaxtype", label = "Do you have your own vaccine sequence?", 
                                          choices = list( "Yes" = 1, "No" = 2),
                            )
                          ),
                          column(
-                           width = 5,
+                           width = 6,
                            conditionalPanel(condition = 'input.vaxtype == 2',
                                             radioButtons( 
                                               inputId = "subtype_choice", 
@@ -161,21 +186,22 @@ ui <- fluidPage(
                                             )
                            ),
                            conditionalPanel(condition = "input.vaxtype == 1",
+                                            br(),
                                             fileInput("vax_fastafiles", "Upload FASTA File", multiple = FALSE,
                                                       accept = c(".fasta",".fasta.gz", ".fa",".fa.gz")),
                                             radioButtons(inputId = "uploaded_subtype", label="What's your sample's subtype?",
                                                          choices = list("H1N1" = "H1N1", "Influenza B"="VIC", "H3N2"="H3N2")))
                          ),
                          column(
-                           width = 5,
+                           width = 6,
                            uiOutput("vax_strain_ui")
                          ),
                          column(
-                           width = 2,
+                           width = 6,
                            dateInput("date1", "Collected Date:", value = "2020-02-10")
                          ),
                          column(
-                           width = 1,
+                           width = 6,
                            br(), # adds spacing before button
                            actionButton("run_pipeline", "Start", class = "btn-primary")
                          )
