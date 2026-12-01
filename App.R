@@ -594,10 +594,15 @@ server <- function(input, output) {
   })
   
   multiseq_input <- reactive({
-    req(input$radio == "2", current_subtype())
-    virus_seqset <- read_multifasta(input$fasta_files$datapath)
+    req(current_subtype())
     if (input$radio == "1") {
-      
+      req(result_ready())
+      inputvirus_seqset <- readDNAStringSet("result/consensus/draft_segment_4.fasta")
+      names(inputvirus_seqset) <- "assembled_virus_seq"
+      inputvirus_seqset
+    } else {
+      req(input$radio == "2",input$fasta_files)
+      read_multifasta(input$fasta_files$datapath)
     }
   })
   
