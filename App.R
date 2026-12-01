@@ -596,6 +596,9 @@ server <- function(input, output) {
   multiseq_input <- reactive({
     req(input$radio == "2", current_subtype())
     virus_seqset <- read_multifasta(input$fasta_files$datapath)
+    if (input$radio == "1") {
+      
+    }
   })
   
   
