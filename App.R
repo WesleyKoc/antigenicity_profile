@@ -123,14 +123,14 @@ ui <- fluidPage(
                            br(),
                            conditionalPanel(
                              condition = "input.radio == 1",
-                             fileInput("fastq_files", "Upload FASTQ File", multiple = FALSE,
+                             fileInput("fastq_files", "Upload Virus FASTQ File", multiple = FALSE,
                                        accept = c(".fastq",".fastq.gz", ".fq",".fq.gz","application/gzip","application/x-gzip"))
                            ),
                            conditionalPanel(
                              condition = "input.radio == 2",
                              fileInput(
                                "fasta_files", 
-                               "Upload FASTA File", 
+                               "Upload Virus FASTA File", 
                                multiple = FALSE,
                                accept = c(".fasta",".fasta.gz", ".fa",".fa.gz")
                              )
@@ -187,7 +187,7 @@ ui <- fluidPage(
                            ),
                            conditionalPanel(condition = "input.vaxtype == 1",
                                             br(),
-                                            fileInput("vax_fastafiles", "Upload FASTA File", multiple = FALSE,
+                                            fileInput("vax_fastafiles", "Upload Vaccine Protein FASTA File", multiple = FALSE,
                                                       accept = c(".fasta",".fasta.gz", ".fa",".fa.gz")),
                                             radioButtons(inputId = "uploaded_subtype", label="What's your sample's subtype?",
                                                          choices = list("H1N1" = "H1N1", "Influenza B"="VIC", "H3N2"="H3N2")))
@@ -617,7 +617,7 @@ server <- function(input, output) {
     if (identical(input$vaxtype, "1")) {
       req(input$vax_fastafiles)
       vaccine_strain <- readAAStringSet(input$vax_fastafiles$datapath) [1]
-    }else {
+    } else {
       vax_id <- input$vaccine_strain
       vacx <- readAAStringSet(paste0("data/02_vaccine_strain/",type,".fasta"))
       vax_id_clean <- sub("^>", "", vax_id)
@@ -633,12 +633,13 @@ server <- function(input, output) {
       req(result_ready(), file.exists("result/consensus/draft_segment_4.fasta"))
       sample_AA <- translate_AA(readDNAStringSet("result/consensus/draft_segment_4.fasta"))
       names(sample_AA) <- "sample"
-      predict_antigenicity(sample_AA,"sample",vaccine_strain,cir_strain,type)
+      per_virus <- list(sample = predict_antigenicity(sample_AA,"sample",vaccine_strain,cir_strain,type, input$date1))
     } else if (input$radio == "2") {
       req(multiseq_input())
-      multiseqinput_AA <- translate_AA(multiseq_input())
-      names(multiseqinput_AA) <- names(multiseq_input())
-      per_virus <- lapply(names(multiseq_input(),function(h) predict_antigenicity(multiseqinput_AA[[h]],h,vaccine_strain,cir_strain,type)))
+      per_virus <- lapply(names(multiseq_input()),function(h){
+        aa<- translate_AA(multiseq_input()[h])
+        predict_antigenicity(aa,h,vaccine_strain,cir_strain,type,input$date1)
+      })
       names(per_virus) <- names(multiseq_input())
     }
     
@@ -656,7 +657,7 @@ server <- function(input, output) {
   clicked_strain_user <- reactive({
     
     d <- event_data("plotly_click", source = "A_user")  # optional: add `source` for isolation
-    if (is.null(d)) return("sample|unassigned") # default
+    if (is.null(d)) return(names(pred()$ecount)[1]) # default
     strain <- d$customdata
     strain
     

@@ -10,25 +10,6 @@ normalize_date <- function(x) {
   return(x_edit)
 }
 
-read_multifasta <- function(path) {
-  lines <- readLines(path, warn=FALSE)
-  lines <- lines[nzchar(trimws(lines))]
-  isa_header <- startsWith(lines,">")
-  greppedheaders <- cumsum(isa_header)
-  sequences <- tapply(lines[!isa_header], greppedheaders[!isa_header],paste0,collapse="")
-  headers <- lines[isa_header] |>
-    sub("^>","",x=_) |>
-    gsub("\\s+","_",x=_) |>
-    gsub("\\|+","_",x=_) |> 
-    make.unique(sep="_")
-  real_seqs <- nzchar(sequences) & !grepl("[^ATGCRYSWKMBDHVNatgcryswkmbdhvn]", sequences)
-  seq_heads <- list(headers = headers, real_seqs = real_seqs)
-  virus_seqset <- DNAStringSet(seq_heads[real_seqs])
-  names(virus_seqset) <- seq_heads$headers
-  return(virus_seqset)
-}
-
-
 get_fasta_headers <- function(path) {
   lines <- readLines(path, warn = FALSE)
   headers <- lines[startsWith(lines,">")]
@@ -66,7 +47,6 @@ translate_AA <- function(X){
     print(nchar(aa_longest))
     if (nchar(aa_longest) > min_orf) {
       
-      names(aa_longest) <- header
       final_frame[[1]] <- aa_longest
       
       min_orf <- nchar(aa_longest)
@@ -75,13 +55,31 @@ translate_AA <- function(X){
   return(final_frame[[1]])
 }
 
-predict_antigenicity <- function(sample_AA, header, vax_strain, cir_strain){
-  temp_in <- "result/tmp/temp_seqs.fasta"
-  temp_out <- "result/tmp/aligned.fasta"
-  sample_AA <- translate_AA(readDNAStringSet("result/consensus/draft_segment_4.fasta"))
+read_multifasta <- function(path) {
+  lines <- readLines(path, warn=FALSE)
+  lines <- lines[nzchar(trimws(lines))]
+  isa_header <- startsWith(lines,">")
+  greppedheaders <- cumsum(isa_header)
+  sequences <- tapply(lines[!isa_header], greppedheaders[!isa_header],paste0,collapse="")
+  headers <- lines[isa_header] |>
+    sub("^>","",x=_) |>
+    gsub("\\s+","_",x=_) |>
+    gsub("\\|+","_",x=_) |> 
+    make.unique(sep="_")
+  real_seqs <- nzchar(sequences) & !grepl("[^ATGCRYSWKMBDHVNatgcryswkmbdhvn]", sequences)
+  seq_heads <- list(headers = headers, real_seqs = real_seqs)
+  virus_seqset <- DNAStringSet(sequences[real_seqs])
+  names(virus_seqset) <- headers[real_seqs]
+  return(virus_seqset)
+}
+
+predict_antigenicity <- function(sample_AA, header, vax_strain, cir_strain, type, date1){
+  temp_in <- tempfile(fileext = ".fasta")
+  temp_out <- tempfile(fileext = ".fasta")
+  names(sample_AA) <- header
   
   
-  writeXStringSet(c(sample_AA,vaccine_strain,cir_strain), temp_in)
+  writeXStringSet(c(sample_AA,vax_strain,cir_strain), temp_in)
   
   muscle_status <- system2(
     "conda",
@@ -100,7 +98,7 @@ predict_antigenicity <- function(sample_AA, header, vax_strain, cir_strain){
     stop("MUSCLE did not produce aligned.fasta, check logs above.")
   }
   
-  aln <- readAAStringSet("result/tmp/aligned.fasta") |> 
+  aln <- readAAStringSet(temp_out) |> 
     as.matrix() |> 
     t() |> 
     as.data.frame()
@@ -173,11 +171,13 @@ predict_antigenicity <- function(sample_AA, header, vax_strain, cir_strain){
   vec_id <- c()
   vec_clade <- c()
   
+  list_name <- strsplit(colnames(aln_df),"\\|")
+  
   for (v in list_name) {
     
     if (length(v) ==1) {
       vec_idx <- c(vec_idx,idx)
-      vec_date <- c(vec_date, as.character(input$date1))
+      vec_date <- c(vec_date, as.character(date1))
       vec_id <- c(vec_id,v[1])
       vec_clade <- c(vec_clade,"unassigned")
       
