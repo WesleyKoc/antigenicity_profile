@@ -703,7 +703,7 @@ server <- function(input, output) {
     req(result_ready()) 
     demo_df <- pred()$ant
     write.csv(demo_df,"test.csv")
-    demo_df$group <- ifelse(demo_df$type == "sample|unassigned","sample","Circulating strains from GISAID database")
+    demo_df$group <- ifelse(grepl("\\|unassigned$",demo_df$type),"sample","Circulating strains from GISAID database")
     p <- demo_df |> ggplot(aes(date,E,
                                color=group,shape=group,
                                text = paste(
@@ -825,6 +825,33 @@ server <- function(input, output) {
     
   })
   
+  msa_align <- reactive ({
+    req(multiseq_input())
+    if (identical(input$vaxtype, "1")) req(input$vax_fastafiles) else req(input$vaccine_strain)
+
+    if (input$vaxtype == "1") {
+      vaccine_AA <- readAAStringSet(input$vax_fastafiles$datapath) [1]
+    } else {
+      vaccine_AA <- readAAStringSet(paste0("data/02_vaccine_strain/",current_subtype(),".fasta"))[input$vaccine_strain]
+    }
+    names(vaccine_AA) <- "Selected vaccine"
+    
+    user_AAs <- lapply(names(multiseq_input()),function(h){
+      aa<- translate_AA(multiseq_input()[h])
+      names(aa) <- h
+      aa
+    })
+    names(user_AAs) <- names(multiseq_input())
+    virus_seqs <- do.call(c, c(list(vaccine_AA), user_AAs))
+    
+    temp_in <- tempfile(fileext = ".fasta")
+    temp_out <- tempfile(fileext = ".fasta")
+    writeXStringSet(virus_seqs, temp_in)
+    system2("conda", c("run","--no-capture-output","-n","antigenicity_profile","muscle","-align",temp_in,"-output",temp_out))
+    msa_alignresult<-readAAStringSet(temp_out)
+    return(msa_alignresult)
+  })
+  
   observeEvent(
     list(input$fastq_files, input$fasta_files, input$vax_fastafiles,
          input$vaccine_strain, input$radio, input$vaxtype,
@@ -837,7 +864,7 @@ server <- function(input, output) {
   #vaccine_strain = user-selected vaccine strain
   #
   output$alignment <- renderMsaR({
-    align <- alignment_prep()
+    align <- msa_align()
     msaR(align,
          menu = TRUE,
          overviewbox = TRUE,
@@ -1236,7 +1263,7 @@ server <- function(input, output) {
     filename = function() {"report.pdf"},
     content = function(file) {
       demo_df <- pred()$ant
-      demo_df$group <- ifelse(demo_df$type == "sample|unassigned","samples","Circulating strains")
+      demo_df$group <- ifelse(grepl("\\|unassigned$", demo_df$type),"sample","Circulating strains")
       
       E <- round(unique(0.53-demo_df[demo_df$type == clicked_strain_user(),2]),3)*100
       result <- E
