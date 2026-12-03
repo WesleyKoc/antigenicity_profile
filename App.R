@@ -225,20 +225,28 @@ ui <- fluidPage(
                        fluidRow(
                          column(
                            width=12,
-                           h4("Amino Acid Differences/Mismatches"),
-                           tags$div(style="font-size: 17px;", textOutput("mismatches")),
-                           brrep(40),
-                           h4("Sorted:"),
-                           tags$div(style="font-size: 17px;",textOutput("mismatches_sorted"))
+                           msaROutput("alignment", height="500px", width = "100%")
                          )
                        ),
                        br(),
                        fluidRow(
                          column(
                            width=12,
-                           msaROutput("alignment", height="500px", width = "100%")
+                           uiOutput("vaxvirus_selector_ui")
                          )
                        ),
+                       br(),
+                       fluidRow(
+                         column(
+                           width=12,
+                           h4("Amino Acid Differences/Mismatches"),
+                           tags$div(style="font-size: 17px;white-space: pre-wrap;", textOutput("mismatches")),
+                           brrep(40),
+                           h4("Sorted:"),
+                           tags$div(style="font-size: 17px; white-space: pre-wrap;",textOutput("mismatches_sorted"))
+                         )
+                       ),
+                       br(),
                        fluidRow(
                          column(
                            width = 12,
@@ -598,7 +606,7 @@ server <- function(input, output) {
     if (input$radio == "1") {
       req(result_ready())
       inputvirus_seqset <- readDNAStringSet("result/consensus/draft_segment_4.fasta")
-      names(inputvirus_seqset) <- "assembled_virus_seq"
+      names(inputvirus_seqset) <- "sample"
       inputvirus_seqset
     } else {
       req(input$radio == "2",input$fasta_files)
@@ -645,8 +653,8 @@ server <- function(input, output) {
     
     ant <- do.call(rbind, lapply(per_virus, `[[`, "ant"))
     ant <- ant[!duplicated(ant$type),]
-    ecount <- unlist(lapply(per_virus, `[[`,"ecount"),recursive=FALSE)
-    epi <- unlist(lapply(per_virus,`[[`,"epi"),recursive=FALSE)
+    ecount <- do.call(c,unname(lapply(per_virus, `[[`,"ecount")))
+    epi <- do.call(c,unname(lapply(per_virus,`[[`,"epi")))
     result <- list(ant=ant,ecount=ecount,epi=epi)
     
     result
@@ -747,10 +755,9 @@ server <- function(input, output) {
   })
   
   plot_epitope_user_object <- reactive ({
-    req(result_ready()) 
-    strain <- clicked_strain_user()
+    req(result_ready(),input$selected_virus) 
+    strain <- paste0(input$selected_virus, "|unassigned")
     dx <- pred()$ecount[strain][[1]]
-    print(dx)
     # Plot
     plot_ly(
       x = as.character(dx$epitopes),
@@ -832,7 +839,8 @@ server <- function(input, output) {
     if (input$vaxtype == "1") {
       vaccine_AA <- readAAStringSet(input$vax_fastafiles$datapath) [1]
     } else {
-      vaccine_AA <- readAAStringSet(paste0("data/02_vaccine_strain/",current_subtype(),".fasta"))[input$vaccine_strain]
+      vaxid_clean <- sub("^>","",input$vaccine_strain)
+      vaccine_AA <- readAAStringSet(paste0("data/02_vaccine_strain/",current_subtype(),".fasta"))[vaxid_clean]
     }
     names(vaccine_AA) <- "Selected vaccine"
     
@@ -874,18 +882,20 @@ server <- function(input, output) {
   })
   
   mismatch_pos <- reactive({
-    aligned <- alignment_prep()
-    user_input <- strsplit(as.character(aligned[[1]]),"")[[1]]
-    vaccine <- strsplit(as.character(aligned[[2]]),"")[[1]]
+    req(input$selected_virus)
+    aligned <- msa_align()
+    user_input <- strsplit(as.character(aligned[[input$selected_virus]]),"")[[1]]
+    vaccine <- strsplit(as.character(aligned[["Selected vaccine"]]),"")[[1]]
     vax_pos <- cumsum(vaccine != "-")
     keep <- vaccine !=user_input
     vax_pos[keep]
   })
   
   mismatches <- reactive({
-    aligned <- alignment_prep()
-    user_input <- strsplit(as.character(aligned[[1]]),"")[[1]]
-    vaccine <- strsplit(as.character(aligned[[2]]),"")[[1]]
+    req(input$selected_virus)
+    aligned <- msa_align()
+    user_input <- strsplit(as.character(aligned[[input$selected_virus]]),"")[[1]]
+    vaccine <- strsplit(as.character(aligned[["Selected vaccine"]]),"")[[1]]
     vax_pos <- cumsum(vaccine != "-")
     changes <- vaccine[vaccine != user_input]
     if (length(changes) == 0){
@@ -918,9 +928,10 @@ server <- function(input, output) {
       D <- c(93,101,102,116,120,176,179,180,182,183,184,185,186,187,188,190,212,214,218,219,220,223,224,225,226,227,228,229,230,233,242,243,244,245,246,254,255,256,257,258)
       E <- c(42,44,48,56,58,59,63,71,73,75,77,78,79,80,83,84,85,88,89,91,108,273,276,277,280)
     }
-    aligned <- alignment_prep()
-    user_input <- strsplit(as.character(aligned[[1]]),"")[[1]]
-    vaccine <- strsplit(as.character(aligned[[2]]),"")[[1]]
+    req(input$selected_virus)
+    aligned <- msa_align()
+    user_input <- strsplit(as.character(aligned[[input$selected_virus]]),"")[[1]]
+    vaccine <- strsplit(as.character(aligned[["Selected vaccine"]]),"")[[1]]
     vax_pos <- cumsum(vaccine != "-")
     changes <- (vaccine != user_input) & (vaccine != "-") & (user_input != "-")
     mismatch_posit <- vax_pos[changes]
@@ -952,7 +963,7 @@ server <- function(input, output) {
   
   output$mol_user <- renderR3dmol({
     
-    req(result_ready())
+    req(result_ready(),input$selected_virus)
     highmode <- input$highlighter
     if (is.null(highmode)) highmode <- "1"
     
@@ -966,7 +977,7 @@ server <- function(input, output) {
     } else {
       mutantpos <- intersect(mismatch_pos(), epitope_ranges[[epitope]]) 
     }
-    strain <- clicked_strain_user()
+    strain <- paste0(input$selected_virus, "|unassigned")
     
     idx <- pred()$epi[strain][[1]]
     
@@ -1254,6 +1265,15 @@ server <- function(input, output) {
                      "H3N2" = "6CEX",
                      "Influenza B" = "3BT6"),
                 width = 999)
+  })
+  
+  output$vaxvirus_selector_ui <- renderUI({
+    req(result_ready())
+    selectInput("selected_virus",
+                "Select virus to compare against vaccine:",
+                choices = names(multiseq_input()),
+                selected = names(multiseq_input())[1],
+                width="100%")
   })
   
   
