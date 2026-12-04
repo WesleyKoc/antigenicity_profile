@@ -1,11 +1,15 @@
 #TODO
-#Allow users to input multiple virus with only 1 vaccine at once
 #Error messages
 #Add southern hemisphere circulating viruses sorted by year to be option for selection
 ##Have 1 minimisable menu showing different dropdown menus showing each year --> each dropdown menu will reveal all the noted circulating viruses by WHO for that year --> select whichever vaccine you want from them via checkbox
 ###Next to each dropdown menu showing each year, there's a checkbox that allows users to select by the whole year instead of by the specific strain
-#Change font sizes of the buttons and text output, needs to be bigger
 #Change app name
+
+#TODO
+#Add a 5 sentence-ish user guide at the very top of the analysis page to explain:
+##What users have to input
+##What users should expect in the output
+##Briefly explain what the numbers outputted mean
 
 #TODO Done --> pending review:
 #Fix H1N1 epitope classification
@@ -28,6 +32,36 @@ brrep <- function(pixels = 20) {
 
 # Define UI ----
 ui <- fluidPage(
+  tags$head(tags$script(HTML("
+    (function() {
+      var savedY = null, timer = null;
+
+      function restore() {
+        if (savedY !== null) window.scrollTo(0, savedY);
+      }
+
+      $(document).on('click', 'input[type=file]', function() {
+        savedY = window.scrollY;
+        clearTimeout(timer);
+        timer = setTimeout(function() { savedY = null; }, 3000);
+      });
+      
+      $(document).on('mousedown', 'input[type=file], .btn-file', function() {
+      savedY = window.scrollY;
+      clearTimeout(timer);
+      timer = setTimeout(function() { savedY = null; }, 3000);
+      });
+
+      $(document).on('shiny:value shiny:idle', function() {
+        if (savedY !== null) requestAnimationFrame(restore);
+      });
+      
+      $(document).on('focusin', 'input[type=file]', function() {
+      if (savedY !== null) requestAnimationFrame(restore);
+      });
+      
+    })();
+  "))),
   theme = bs_theme(version = 5, bootswatch = "brite") |>
     bs_add_rules(".nav-pills {gap:.5rem}.nav-pills > li {flex:1}.nav-pills .nav-link {text-align: center; font-size: clamp(1rem, 1.4vw, 1.4rem); border: 2px solid var(--bs-border-color); box-shadow: 3px 3px 0 var(--bs-border-color)}.nav-pills .nav-link.active {background-color: var(--bs-primary);color: var(--bs-dark)}"),
   
@@ -97,17 +131,50 @@ ui <- fluidPage(
                                brrep(30),
                                "This app was designed to give you quick and intuitively interpretable answers, to compare the relative predicted efficacy of your vaccine against various viruses to your desire",
                                brrep(30),
-                               "When the sequence match at the most divergent epitope drops below 0.442, the predicted vaccine efficacy drops below 0"))),
+                               "When the proportion of mutations to conserved sequences at the most divergent epitope drops above 0.442, the predicted vaccine efficacy drops below 0"))),
                        br(),
                        fluidRow(
                          column(
                            width = 12,
-                           div(class="card bg-primary mb-3", style = "font-size:17px; text-align:center; border:2px solid; background-color; padding:15px; border-radius:10px; width:100%; margin:0 auto; box-shadow: 4px 4px 0 #000;",
+                           div(class="card bg-primary mb-3", style = "font-size:17px; border:2px solid; background-color; padding:15px; border-radius:10px; width:100%; margin:0 auto; box-shadow: 4px 4px 0 #000;",
+                               tags$h2("Oversimplified Walkthrough:"),
+                               tags$br(),
+                               "Input:",
+                               tags$br(),
+                               "- If you're doing assembly and antigenicity: Your virus reads for a single viral gene in 1 fasta file",
+                               tags$br(),
+                               "- If you're only doing antigenicity: All your virus sequences in 1 fasta file",
+                               tags$br(),
+                               "- Your single vaccine sequence in 1 fasta file (or you can select one from the database by selecting \"No\" in \"Do you have your own vaccine sequence?\")",
+                               tags$br(),
+                               "- Your virus sample's subtype: H1N1, H3N2, or Influenza B",
+                               tags$br(),
+                               "- Optionally: the collection date",
+                               brrep(30),
+                               "Outputs:",
+                               tags$br(),
+                               "- Antigenicity Plot of vaccine compared against all viruses in input and random sample of database virus sequences",
+                               tags$br(),
+                               "- Alignment of user input sequences",
+                               tags$br(),
+                               "- List of amino acid mismatches, 3D modelling of mismatches, and bar charts showing distribution of mismatches across epitopes",
+                               brrep(30),
+                               "Interpretation:",
+                               tags$br(),
+                               "- The vaccine efficacy is the proxy score from calculated antigenicity",
+                               tags$br(),
+                               "- The fraction of symptomatic cases among the unvaccinated that would be prevented by vaccination"))
+                       ),
+                       br(),
+                       fluidRow(
+                         column(
+                           width = 12,
+                           div(class="card bg-info mb-3", style = "font-size:17px; text-align:center; border:2px solid; background-color; padding:15px; border-radius:10px; width:100%; margin:0 auto; box-shadow: 4px 4px 0 #000;",
                                tags$h2("Simple terms explanation of \"Vaccine Efficacy\""),
                                tags$br(),
                                "It represents the relative reduction in infection rate between two groups",
                                brrep(30),
-                               "For Example: Given a population of 200 people, if 100 people get the vaccine and 100 similar people don't, and 20 of the unvaccinated get sick but only 10 of the vaccinated do, the efficacy is 50%"))
+                               "For Example: Given a population of vaccinated people and a population of unvaccinated people, both of equal sizes, and 100 of the unvaccinated display influenza symptoms but only 60 of the vaccinated display influenza symptoms, therefore there's a difference of 40 in number of sick individuals, the efficacy is 40%"))
                        ),
                        br(),
                        fluidRow(
@@ -217,11 +284,11 @@ ui <- fluidPage(
                            br(),
                            div(
                              style = "width: 100%; margin: 0 auto;",
-                             plotlyOutput("plot_antigencity_user", height = "500px"),
+                             plotlyOutput("plot_antigencity_user", height = "700px"),
                            ),
                          )
                        ),
-                       br(),
+                       brrep(4),
                        fluidRow(
                          column(
                            width=12,
@@ -272,8 +339,20 @@ ui <- fluidPage(
                            width = 10,
                            offset = 1,
                            uiOutput("protein_analysis_user"),
-                           r3dmolOutput("mol_user", height = "500px"),
-                           hr(),
+                           r3dmolOutput("mol_user", height = "500px")
+                           )
+                         ),
+                       br(),
+                        fluidRow(
+                          column(
+                            width = 12,
+                           plotlyOutput("plot_epitope_ratio_user", height = "500px", width = "100%"),
+                           )
+                          ),
+                       br(),
+                       fluidRow(
+                         column(
+                           width = 12,
                            plotlyOutput("plot_epitope_user", height = "500px", width = "100%"),
                          )
                        ),
@@ -700,7 +779,7 @@ server <- function(input, output) {
     }
     vax_label <- if (identical(input$vaxtype, "1")) input$vax_fastafiles$name else input$vaccine_strain
     HTML(paste0("Vaccine efficacy of ",clicked_strain_user(),
-                " compared with ", vax_label," strain is reduced by ",result," percent
+                " compared with vaccine ", vax_label," strain is reduced by ",result," percent
                 <br><br>Note: don't be alarmed by the low percentage, the maximum efficacy ie. a perfect match is ", max_score,
                 "<br><br>Tip: if your red triangle is higher than the grey dots (circulating strains) at the same time period, that means your selected vaccine would have worked better if your inputted virus was circulating at the time"))
   })
@@ -712,6 +791,7 @@ server <- function(input, output) {
     demo_df <- pred()$ant
     write.csv(demo_df,"test.csv")
     demo_df$group <- ifelse(grepl("\\|unassigned$",demo_df$type),"sample","Circulating strains from GISAID database")
+    vax_label <- if (identical(input$vaxtype, "1")) input$vax_fastafiles$name else input$vaccine_strain
     p <- demo_df |> ggplot(aes(date,E,
                                color=group,shape=group,
                                text = paste(
@@ -721,6 +801,8 @@ server <- function(input, output) {
                                ),customdata = type))+
       geom_point(alpha=0.7,size=3)+
       geom_hline(yintercept=0.53, linetype="dashed", 
+                 color = "green")+
+      geom_hline(yintercept=0, linetype="dashed", 
                  color = "red")+
       scale_colour_manual(values = c("grey","red"))+
       scale_shape_manual(values = c(16, 17))+
@@ -728,14 +810,28 @@ server <- function(input, output) {
         date_breaks = "3 month",
         date_labels = "%Y-%m"
       )+
-      labs(color="",shape="")+
-      ylab("Vaccine efficacy (%)")+
+      labs(color = "", shape = "", title = paste0("Vaccine Efficacy of ", vax_label, " against input and circulating viruses"))+
+      ylab("Vaccine efficacy (x100 for %)")+
       xlab("Date (Year-month)")+
       theme_minimal()+
       theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
-            plot.title = element_text(hjust = 0.5))
+            plot.title = element_text(hjust = 0.5,face = "bold"))
     interactive_plot <- ggplotly(p, tooltip = "text",source = "A_user") |>
       layout(
+        title = list(
+          text = paste0(
+            "<span style='font-size:16px'>Vaccine Efficacy of</span><br>", 
+            "<span style='color:red;font-size:",min(60,floor(1385/min(nchar(vax_label),49))),"px;font-weight:bold'>",
+            gsub("(.{49})(?=.)", "\\1<br>", vax_label,perl = TRUE),
+            "</span><br><span style='font-size:16px'>against input and circulating viruses</span>"
+          ),
+          x=0.5,xanchor="center",
+          y=1,yanchor="top",yref="container",
+          automargin=TRUE,
+          pad=list(t=40),
+          font=list(size=40)
+        ),
+        margin=list(t=0),
         legend = list(
           orientation = "v",   # vertical legend
           x = 0.05,            # distance from left (0 = far left, 1 = far right)
@@ -752,6 +848,34 @@ server <- function(input, output) {
   
   output$plot_antigencity_user <- renderPlotly({
     plot_antigenicity_user_object()$interactive
+  })
+  
+  plot_epitope_ratio_user_object <- reactive ({
+    req(result_ready(),input$selected_virus) 
+    strain <- paste0(input$selected_virus, "|unassigned")
+    dx <- pred()$ecount[strain][[1]]
+    # Plot
+    plot_ly(
+      x = as.character(dx$epitopes),
+      y = as.numeric(dx$mutations)/as.numeric(dx$length),
+      customdata = as.character(dx$epitopes),
+      type = 'bar',
+      marker = list(color = '#4C78A8'),
+      source = "B_user"
+    ) %>%
+      layout(
+        xaxis = list(title = "Epitope"),
+        yaxis = list(title = "Proportion of Mutations per epitope"),
+        plot_bgcolor = '#ffffff',   # plot area white
+        paper_bgcolor = '#ffffff',  # outside plot white
+        font = list(size = 12),
+        bargap = 0.3
+      )
+  })
+  
+  
+  output$plot_epitope_ratio_user <- renderPlotly({
+    plot_epitope_user_object()
   })
   
   plot_epitope_user_object <- reactive ({
@@ -1160,7 +1284,7 @@ server <- function(input, output) {
       xlab("Date (Year-month)")+
       theme_minimal()+
       theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
-            plot.title = element_text(hjust = 0.5))
+            plot.title = element_text(hjust = 0.5, face = "bold"))
     
     ggplotly(p, tooltip = "text",source = "A") |>
       layout(
