@@ -1,11 +1,6 @@
 #TODO
 #Error messages
-#Add southern hemisphere circulating viruses sorted by year to be option for selection
-##Have 1 minimisable menu showing different dropdown menus showing each year --> each dropdown menu will reveal all the noted circulating viruses by WHO for that year --> select whichever vaccine you want from them via checkbox
-###Next to each dropdown menu showing each year, there's a checkbox that allows users to select by the whole year instead of by the specific strain
 #Change app name
-
-#TODO
 
 #TODO Done --> pending review:
 #Fix H1N1 epitope classification
@@ -558,7 +553,6 @@ server <- function(input, output) {
       input_path <- input$fastq_files$datapath
       req(length(input_path) == 1, !is.na(input_path), nzchar(input_path))
       req(file.exists(input_path))
-      message("Shiny is launching assembly + antigenicity pipeline with: ", input_path)
       status <- system2("conda",args = c("run", "--no-capture-output", "-n", "antigenicity_profile","bash", "Flu_assembler.sh", shQuote(input_path)))
       if (status != 0) {
         showNotification("Assembly pipeline failed; inspect the R console.", type = "error")
@@ -572,7 +566,6 @@ server <- function(input, output) {
       input_path <- input$fasta_files$datapath
       req(length(input_path) == 1, !is.na(input_path), nzchar(input_path))
       req(file.exists(input_path))
-      message("Shiny is launching antigenicity pipeline with: ", input_path)
       dir.create("result/consensus", recursive = TRUE, showWarnings = FALSE)
       ok <- file.copy (
         from = input_path,
@@ -601,8 +594,6 @@ server <- function(input, output) {
         fwrite(dummy_file, stats_file, sep = "\t")
       }
       
-      message("Copied to: ", normalizePath("result/consensus/draft_segment_4.fasta"))
-      message("File exists? ", file.exists("result/consensus/draft_segment_4.fasta"))
       #status <- system2("conda",args = c("run", "--no-capture-output", "-n", "antigenicity_profile","bash", "Flu_assembler.sh", shQuote(input_path)))
       #if (status != 0) {
       # showNotification("Assembly pipeline failed; inspect the R console.", type = "error")
@@ -752,8 +743,6 @@ server <- function(input, output) {
   ## prediction ##
   
   pred <- reactive({
-    message("Selected sequences: ", paste(names(multiseq_input()), collapse = " | "))
-    
     type <- current_subtype()
     
     # Target
