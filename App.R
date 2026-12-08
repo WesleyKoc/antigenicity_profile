@@ -6,10 +6,6 @@
 #Change app name
 
 #TODO
-#Add a 5 sentence-ish user guide at the very top of the analysis page to explain:
-##What users have to input
-##What users should expect in the output
-##Briefly explain what the numbers outputted mean
 
 #TODO Done --> pending review:
 #Fix H1N1 epitope classification
@@ -81,8 +77,8 @@ ui <- fluidPage(
                          column(
                            width = 12,
                            br(),
-                           div(id="demo_report_section",
-                               div(class="card bg-primary mb-3", style = "font-size:17px; text-align:center; border:2px solid; padding:15px; border-radius:10px; width:100%; margin:0 auto; box-shadow: 4px 4px 0 #000;", textOutput("demo_report")),
+                           div(id = "demo_report_section",
+                               div(class = "card bg-primary mb-3",style = "font-size:17px; text-align:center; border:2px solid; padding:15px; border-radius:10px; width:100%; margin:0 auto; box-shadow: 4px 4px 0 #000;",textOutput("demo_report"))
                            )
                          )
                        ),
@@ -212,46 +208,37 @@ ui <- fluidPage(
                                     id="headingOne",
                                     tags$button(type="button", class="accordion-button", style = "font-size: 1rem; font-weight: 600;", `data-bs-toggle` = "collapse", `data-bs-target` = "#collapseOne", `aria-expanded`="false", `aria-controls`  = "collapseOne", "WHO reference strains")
                                     ),
-                                 conditionalPanel(
-                                   condition = "input.radio == 2",
                                    div(id="collapseOne", class="accordion-collapse collapse show", `aria-labelledby`="headingOne",
                                        div(class="accordion-body",
-                                           selectInput(
-                                             inputId="ref_vaxstrain",
-                                             label="Choose WHO reference virus strain(s)",
-                                             choices = list("tbd" = "tbd", "tbd1" = "tbd2"),
-                                             selected = NULL,
-                                             multiple = TRUE,
-                                             selectize = TRUE)
+                                           uiOutput("ref_vaxstrain_ui")
                                            )
                                        )
                                    )
                                  )
-                             )
-                           ),
+                             ),
                          column(
                            width = 6,
                            br(),
-                           radioButtons( inputId = "vaxtype", label = "Do you have your own vaccine sequence?", 
-                                         choices = list( "Yes" = 1, "No" = 2),
+                           radioButtons(inputId = "vaxtype",label = "Do you have your own vaccine sequence?",
+                             choices = list("Yes" = 1,"No" = 2)
                            )
                          ),
                          column(
                            width = 6,
                            conditionalPanel(condition = 'input.vaxtype == 2',
-                                            radioButtons( 
-                                              inputId = "subtype_choice", 
-                                              label = "Vaccine Type", 
-                                              choices = list( 
-                                                "H1N1" = "H1N1", 
+                                            radioButtons(
+                                              inputId = "subtype_choice",
+                                              label = "Vaccine Type",
+                                              choices = list(
+                                                "H1N1" = "H1N1",
                                                 "Influenza B" = "VIC",
                                                 "H3N2" = "H3N2",
                                                 "WHO H1N1 references" = "H1N1_ref",
                                                 "WHO H3N2 references" = "H3N2_ref",
                                                 "WHO Influenza B references" = "VIC_ref"
-                                              ),
-                                            )
-                           ),
+                                                )
+                                              )
+                                            ),
                            conditionalPanel(condition = "input.vaxtype == 1",
                                             br(),
                                             fileInput("vax_fastafiles", "Upload Vaccine Protein FASTA File", multiple = FALSE,
@@ -284,7 +271,7 @@ ui <- fluidPage(
                            br(),
                            div(
                              style = "width: 100%; margin: 0 auto;",
-                             plotlyOutput("plot_antigencity_user", height = "700px"),
+                             plotlyOutput("plot_antigencity_user", height = "700px")
                            ),
                          )
                        ),
@@ -346,14 +333,14 @@ ui <- fluidPage(
                         fluidRow(
                           column(
                             width = 12,
-                           plotlyOutput("plot_epitope_ratio_user", height = "500px", width = "100%"),
+                           plotlyOutput("plot_epitope_ratio_user", height = "500px", width = "100%")
                            )
                           ),
                        br(),
                        fluidRow(
                          column(
                            width = 12,
-                           plotlyOutput("plot_epitope_user", height = "500px", width = "100%"),
+                           plotlyOutput("plot_epitope_user", height = "500px", width = "100%")
                          )
                        ),
                        br(),
@@ -455,7 +442,7 @@ ui <- fluidPage(
                          brrep(4),
                          tags$h4("Mutant Epitope Plot"),
                          tags$img(src="app_images/userepitopeplot.png", width="100%", height="100%"),
-                         tags$p("This panel shows the distribution of the total mutations found in your virus strain across the 5 canonical epitopes A through E. It's just a basic bar chart showing how many mutations are at each epitope. The more mutations you have, the greater the reduction in vaccine efficacy due to divergence from conditions supporting antigenicity"),
+                         tags$p("This panel shows the distribution of the total mutations found in your virus strain across the 5 canonical epitopes A through E. It's just a basic bar chart showing how many mutations are at each epitope. The more mutations you have, the greater the reduction in vaccine efficacy due to divergence from conditions supporting antigenicity")
                        )
               ),
               tabPanel("Help (Thai)",
@@ -531,7 +518,7 @@ ui <- fluidPage(
                          brrep(4),
                          tags$h4("แผนภาพอีพิโทปกลายพันธุ์"),
                          tags$img(src="app_images/userepitopeplot.png", width="100%", height="100%"),
-                         tags$p("แผนภาพนี้แสดงการกระจายตัวของการกลายพันธุ์ทั้งหมดที่พบในสายพันธุ์ไวรัสของคุณ โดยแบ่งตามตำแหน่งเอพิโทป (epitope) หลัก 5 ตำแหน่ง คือ A ถึง E ซึ่งนำเสนอในรูปแบบแผนภูมิแท่งพื้นฐานที่แสดงจำนวนการกลายพันธุ์ในแต่ละเอพิโทป ยิ่งมีการกลายพันธุ์มากเท่าใด ประสิทธิภาพของวัคซีนก็จะยิ่งลดลงมากขึ้นเท่านั้น เนื่องจากไวรัสมีการเปลี่ยนแปลงไปจากสภาวะที่เอื้อต่อการจดจำของภูมิคุ้มกัน (antigenicity)"),
+                         tags$p("แผนภาพนี้แสดงการกระจายตัวของการกลายพันธุ์ทั้งหมดที่พบในสายพันธุ์ไวรัสของคุณ โดยแบ่งตามตำแหน่งเอพิโทป (epitope) หลัก 5 ตำแหน่ง คือ A ถึง E ซึ่งนำเสนอในรูปแบบแผนภูมิแท่งพื้นฐานที่แสดงจำนวนการกลายพันธุ์ในแต่ละเอพิโทป ยิ่งมีการกลายพันธุ์มากเท่าใด ประสิทธิภาพของวัคซีนก็จะยิ่งลดลงมากขึ้นเท่านั้น เนื่องจากไวรัสีการเปลี่ยนแปลงไปจากสภาวะที่เอื้อต่อการจดจำของภูมิคุ้มกัน (antigenicity)")
                        )
               ),
               tabPanel("Biological Context",
@@ -680,23 +667,92 @@ server <- function(input, output) {
     
   })
   
+  ref_headers_df <- reactive ({
+    req(file.exists("data/04_circulating_strain/WHO_ref.fasta"))
+    hrds <- names(readAAStringSet("data/04_circulating_strain/WHO_ref.fasta"))
+    data.frame(
+      header = hrds,
+      year = vapply(hrds, function(h) {
+        parts <- strsplit(h,"|",fixed=TRUE)[[1]]
+        if (length(parts) >= 5) parts[5] else NA_character_
+      }, character(1)),
+      stringsAsFactors = FALSE
+    )
+  })
+  
+  selected_ref_strains <- reactive ({
+    df <- ref_headers_df()
+    years <- sort(unique(df$year[!is.na(df$year)]),decreasing=TRUE)
+    ids <- paste0("year_choices_",gsub("[^A-Za-z0-9]","_",years))
+    unlist(lapply(ids,function(id) input[[id]]),use.names = FALSE)
+  })
+  
+  output$ref_vaxstrain_ui <- renderUI({
+    df <- ref_headers_df()
+    years <- sort(unique(df$year[!is.na(df$year)]), decreasing = TRUE)
+    make_year_accordion <- function(y) {
+      strains <- df$header[df$year == y]
+      collapse_id <- paste0("year_collapse_", gsub("[^A-Za-z0-9]", "_", y))
+      input_id <- paste0("year_choices_", gsub("[^A-Za-z0-9]", "_", y))
+      div(class = "accordion-item",
+          h2(class = "accordion-header",
+             tags$button(
+               type = "button", class = "accordion-button collapsed", style = "font-size:0.95rem;font-weight:500;",
+               `data-bs-toggle` = "collapse", `data-bs-target` = paste0("#", collapse_id), `aria-expanded` = "false", `aria-controls` = collapse_id,
+               tags$input(
+                 type = "checkbox", class = "me-2",
+                 onclick = paste0("event.stopPropagation();", "document.querySelectorAll('#", collapse_id, " input[type=checkbox]').forEach(cb => {", " cb.checked=this.checked;", " cb.dispatchEvent(new Event('change',{bubbles:true}));", "});")
+               ), y)),
+          div(id = collapse_id,
+              class = "accordion-collapse collapse",
+              `aria-labelledby` = paste0("heading_", collapse_id),
+              div(class = "accordion-body",
+                  checkboxGroupInput(
+                    inputId = input_id,
+                    label = NULL,
+                    choices = setNames(strains, strains),
+                    inline = TRUE
+                  ))))
+    }
+    div(class = "accordion", lapply(years, make_year_accordion))
+  })
+
+  
   multiseq_input <- reactive({
     req(current_subtype())
+    inputuser_seqset <- NULL
     if (input$radio == "1") {
-      req(result_ready())
-      inputvirus_seqset <- readDNAStringSet("result/consensus/draft_segment_4.fasta")
-      names(inputvirus_seqset) <- "sample"
-      inputvirus_seqset
-    } else {
-      req(input$radio == "2",input$fasta_files)
-      read_multifasta(input$fasta_files$datapath)
+      if (isTRUE(result_ready()) && file.exists("result/consensus/draft_segment_4.fasta")) {
+        inputuser_dna <- readDNAStringSet("result/consensus/draft_segment_4.fasta")
+        names(inputuser_dna) <- "sample"
+        inputuser_seqset <- translate_AA(inputuser_dna)
+      }
+    } else if (input$radio == "2" && !is.null(input$fasta_files)) {
+      req(file.exists(input$fasta_files$datapath))
+      dna <- readDNAStringSet(input$fasta_files$datapath)
+      aa_list <- lapply(seq_along(dna),function(i) {
+        aa<-translate_AA(dna[i])
+        names(aa) <- names(dna)[i]
+        aa
+      })
+      inputuser_seqset <- do.call(c,aa_list)
     }
+    ref_seqs <-NULL
+    ref_ids <- selected_ref_strains()
+    if (length(ref_ids) > 0 && file.exists("data/04_circulating_strain/WHO_ref.fasta")) {
+      allref_seqs <- readAAStringSet("data/04_circulating_strain/WHO_ref.fasta")
+      ref_seqs <- allref_seqs[ref_ids]
+    }
+    output<-do.call(c,Filter(Negate(is.null),list(inputuser_seqset,ref_seqs)))
+    validate(need(length(output) >0, "Upload a FASTA file, and/or tick at least one WHO reference strain."))
+    output
   })
   
   
   ## prediction ##
   
   pred <- reactive({
+    message("Selected sequences: ", paste(names(multiseq_input()), collapse = " | "))
     
     type <- current_subtype()
     
@@ -718,20 +774,21 @@ server <- function(input, output) {
     
     if (input$radio =="1") {
       req(result_ready(), file.exists("result/consensus/draft_segment_4.fasta"))
-      sample_AA <- translate_AA(readDNAStringSet("result/consensus/draft_segment_4.fasta"))
-      names(sample_AA) <- "sample"
-      per_virus <- list(sample = predict_antigenicity(sample_AA,"sample",vaccine_strain,cir_strain,type, input$date1))
-    } else if (input$radio == "2") {
-      req(multiseq_input())
-      per_virus <- lapply(names(multiseq_input()),function(h){
-        aa<- translate_AA(multiseq_input()[h])
-        predict_antigenicity(aa,h,vaccine_strain,cir_strain,type,input$date1)
-      })
-      names(per_virus) <- names(multiseq_input())
     }
+    req(multiseq_input())
+    selected_names <- names(multiseq_input())
+    per_virus <- lapply(selected_names, function(h) {
+      one <- multiseq_input()[h]
+      names(one) <- h
+      predict_antigenicity(one, h, vaccine_strain, cir_strain, type, input$date1)
+    })
+    names(per_virus) <- selected_names
     
     ant <- do.call(rbind, lapply(per_virus, `[[`, "ant"))
-    ant <- ant[!duplicated(ant$type),]
+    selected_names <- names(multiseq_input())
+    stripped <- sub("\\|unassigned$","",ant$type)
+    is_selected <- stripped %in% names(multiseq_input())
+    ant <- ant[is_selected | !duplicated(ant$type),]
     ecount <- do.call(c,unname(lapply(per_virus, `[[`,"ecount")))
     epi <- do.call(c,unname(lapply(per_virus,`[[`,"epi")))
     result <- list(ant=ant,ecount=ecount,epi=epi)
@@ -789,8 +846,16 @@ server <- function(input, output) {
   plot_antigenicity_user_object <- reactive ({
     req(result_ready()) 
     demo_df <- pred()$ant
-    write.csv(demo_df,"test.csv")
-    demo_df$group <- ifelse(grepl("\\|unassigned$",demo_df$type),"sample","Circulating strains from GISAID database")
+    type_chr <- as.character(demo_df$type)
+    stripped <- sub("\\|unassigned$", "", demo_df$type)
+    ref_ids <- selected_ref_strains()
+    in_ids <- function(ids) type_chr %in% ids | stripped %in% ids
+    is_ref <- in_ids(ref_ids) | vapply(type_chr, function(t) any(nchar(ref_ids) > 2 & nchar(t) > 2 &(startsWith(t, ref_ids) | startsWith(ref_ids, t))), logical(1))
+    demo_df$group <- dplyr::case_when(in_ids(setdiff(names(multiseq_input()), ref_ids)) ~ "Sample",is_ref ~ "Selected reference",TRUE ~ "Circulating strains from GISAID database")
+    ref_date <- as.Date(input$date1)
+    if (length(ref_date) ==1 && !is.na(ref_date)) {
+      demo_df$date[demo_df$group == "Selected reference"] <- ref_date
+    }
     vax_label <- if (identical(input$vaxtype, "1")) input$vax_fastafiles$name else input$vaccine_strain
     p <- demo_df |> ggplot(aes(date,E,
                                color=group,shape=group,
@@ -804,8 +869,8 @@ server <- function(input, output) {
                  color = "green")+
       geom_hline(yintercept=0, linetype="dashed", 
                  color = "red")+
-      scale_colour_manual(values = c("grey","red"))+
-      scale_shape_manual(values = c(16, 17))+
+      scale_colour_manual(values = c("Sample" = "red","Selected reference" = "blue","Circulating strains from GISAID database" = "grey"))+
+      scale_shape_manual(values = c("Sample" = 17,"Selected reference" = 15,"Circulating strains from GISAID database" = 16))+
       scale_x_date(
         date_breaks = "3 month",
         date_labels = "%Y-%m"
@@ -817,6 +882,7 @@ server <- function(input, output) {
       theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1),
             plot.title = element_text(hjust = 0.5,face = "bold"))
     interactive_plot <- ggplotly(p, tooltip = "text",source = "A_user") |>
+      event_register("plotly_click") |>
       layout(
         title = list(
           text = paste0(
@@ -854,15 +920,24 @@ server <- function(input, output) {
     req(result_ready(),input$selected_virus) 
     strain <- paste0(input$selected_virus, "|unassigned")
     dx <- pred()$ecount[strain][[1]]
+    props <- as.numeric(dx$mutations)
+    den <- as.numeric(dx$length)
+    if (length(den) != length(props) || all(is.na(den)) || all(den == 1, na.rm = TRUE)) {
+      epitope_ranges <- switch(current_subtype(),"H1N1"=H1N1_idx,"H3N2"=H3N2_idx,"VIC"  = VIC_idx)
+      den <- sapply(as.character(dx$epitopes), function(e) {
+        if (!is.null(epitope_ranges[[e]])) length(unique(epitope_ranges[[e]])) else 1
+      })
+    }
     # Plot
     plot_ly(
       x = as.character(dx$epitopes),
-      y = as.numeric(dx$mutations)/as.numeric(dx$length),
+      y = props/den,
       customdata = as.character(dx$epitopes),
       type = 'bar',
       marker = list(color = '#4C78A8'),
       source = "B_user"
     ) %>%
+      event_register("plotly_click") %>%     
       layout(
         xaxis = list(title = "Epitope"),
         yaxis = list(title = "Proportion of Mutations per epitope"),
@@ -875,7 +950,7 @@ server <- function(input, output) {
   
   
   output$plot_epitope_ratio_user <- renderPlotly({
-    plot_epitope_user_object()
+    plot_epitope_ratio_user_object()
   })
   
   plot_epitope_user_object <- reactive ({
@@ -891,6 +966,7 @@ server <- function(input, output) {
       marker = list(color = '#4C78A8'),
       source = "B_user"
     ) %>%
+      event_register("plotly_click") %>%     
       layout(
         xaxis = list(title = "Epitope"),
         yaxis = list(title = "Number of Mutations"),
@@ -968,13 +1044,7 @@ server <- function(input, output) {
     }
     names(vaccine_AA) <- "Selected vaccine"
     
-    user_AAs <- lapply(names(multiseq_input()),function(h){
-      aa<- translate_AA(multiseq_input()[h])
-      names(aa) <- h
-      aa
-    })
-    names(user_AAs) <- names(multiseq_input())
-    virus_seqs <- do.call(c, c(list(vaccine_AA), user_AAs))
+    virus_seqs <- do.call(c, c(list(vaccine_AA), multiseq_input()))
     
     temp_in <- tempfile(fileext = ".fasta")
     temp_out <- tempfile(fileext = ".fasta")
