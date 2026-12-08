@@ -661,28 +661,33 @@ server <- function(input, output) {
   ref_headers_df <- reactive ({
     req(file.exists("data/04_circulating_strain/WHO_ref.fasta"))
     hrds <- names(readAAStringSet("data/04_circulating_strain/WHO_ref.fasta"))
-    data.frame(
-      header = hrds,
-      year = vapply(hrds, function(h) {
-        parts <- strsplit(h,"|",fixed=TRUE)[[1]]
-        if (length(parts) >= 5) parts[5] else NA_character_
-      }, character(1)),
-      stringsAsFactors = FALSE
-    )
+    rows <- lapply(hrds, function(h) {
+      parts <- strsplit(h,"|",fixed=TRUE)[[1]]
+      if (length(parts) < 5) return(NULL)
+      yrs <- trimws(strsplit(parts[5],",",fixed=TRUE)[[1]])
+      yrs <- yrs[nzchar(yrs) & !is.na(yrs)]
+      if (length(yrs) == 0) return(NULL)
+      data.frame(header=h, year=yrs, stringsAsFactors = FALSE)
+      })
+      rows <- Filter(Negate(is.null), rows)
+      if (length(rows)==0) {
+        return(data.frame(header=character(),year=character(),stringsAsFactors = FALSE))
+      }
+      do.call(rbind,rows)
   })
   
   selected_ref_strains <- reactive ({
     df <- ref_headers_df()
     years <- sort(unique(df$year[!is.na(df$year)]),decreasing=TRUE)
     ids <- paste0("year_choices_",gsub("[^A-Za-z0-9]","_",years))
-    unlist(lapply(ids,function(id) input[[id]]),use.names = FALSE)
+    unlist(unique(lapply(ids,function(id) input[[id]]),use.names = FALSE))
   })
   
   output$ref_vaxstrain_ui <- renderUI({
     df <- ref_headers_df()
     years <- sort(unique(df$year[!is.na(df$year)]), decreasing = TRUE)
     make_year_accordion <- function(y) {
-      strains <- df$header[df$year == y]
+      strains <- unique(df$header[df$year == y])
       collapse_id <- paste0("year_collapse_", gsub("[^A-Za-z0-9]", "_", y))
       input_id <- paste0("year_choices_", gsub("[^A-Za-z0-9]", "_", y))
       div(class = "accordion-item",
