@@ -23,7 +23,12 @@ brrep <- function(pixels = 20) {
 
 # Define UI ----
 ui <- fluidPage(
-  tags$head(tags$script(HTML("
+  tags$head(
+    tags$style(HTML("
+    .accordion-body .shiny-options-group label { display: flex; align-items: flex-start; gap: 0.5rem; }
+    .accordion-body .shiny-options-group input[type=checkbox] { position: static; margin: 0.3em 0 0 0; flex-shrink: 0; }
+                    ")),
+    tags$script(HTML("
     (function() {
       var savedY = null, timer = null;
 
@@ -66,7 +71,7 @@ ui <- fluidPage(
   tabsetPanel(type = "pills",
               tabPanel("Demo",
                        tags$style(HTML("body {margin-right: 150px;margin-left: 150px;margin-bottom: 150px;}")),
-                       fluidRow(tags$p("Welcome to FluWatch! A tool for testing if your influenza virus strain works with current vaccine strains in circulation!"),
+                       fluidRow(tags$p("Welcome to <name_pending>! A tool for testing if your influenza virus strain works with current vaccine strains in circulation!"),
                                 tags$a(href="https://www.youtube.com/watch?v=9XDaVNsC_4g", "Click here for a youtube demo of the app!")),
                        fluidRow(
                          column(
@@ -538,9 +543,12 @@ ui <- fluidPage(
 server <- function(input, output) {
   
   
-  current_subtype <- reactive({
+  current_subtype_raw <- reactive({
     if (identical(input$vaxtype, "1")) input$uploaded_subtype else input$subtype_choice
   })
+  
+  current_subtype <- reactive(sub("_ref$", "", current_subtype_raw()))
+  who_ref_path <- reactive(paste0("data/04_circulating_strain/WHO_", current_subtype(), "_ref.fasta"))
   
   ## execute code
   result_ready <- reactiveVal(FALSE)
@@ -635,7 +643,7 @@ server <- function(input, output) {
   
   ## select virus strain ##
   output$vax_strain_ui <- renderUI({
-    req(input$vaxtype == "2", current_subtype())
+    req(input$vaxtype == "2", current_subtype_raw())
     path <- switch(
       current_subtype(),
       "H1N1" = "data/02_vaccine_strain/H1N1.fasta",
@@ -659,8 +667,8 @@ server <- function(input, output) {
   })
   
   ref_headers_df <- reactive ({
-    req(file.exists("data/04_circulating_strain/WHO_ref.fasta"))
-    hrds <- names(readAAStringSet("data/04_circulating_strain/WHO_ref.fasta"))
+    req(file.exists(who_ref_path()))
+    hrds <- names(readAAStringSet(who_ref_path()))
     rows <- lapply(hrds, function(h) {
       parts <- strsplit(h,"|",fixed=TRUE)[[1]]
       if (length(parts) < 5) return(NULL)
@@ -703,12 +711,13 @@ server <- function(input, output) {
               class = "accordion-collapse collapse",
               `aria-labelledby` = paste0("heading_", collapse_id),
               div(class = "accordion-body",
+                  div(style = "overflow-wrap: anywhere; word-break: break-word;",
                   checkboxGroupInput(
                     inputId = input_id,
                     label = NULL,
                     choices = setNames(strains, strains),
-                    inline = TRUE
-                  ))))
+                    inline = FALSE
+                  )))))
     }
     div(class = "accordion", lapply(years, make_year_accordion))
   })
@@ -735,8 +744,8 @@ server <- function(input, output) {
     }
     ref_seqs <-NULL
     ref_ids <- selected_ref_strains()
-    if (length(ref_ids) > 0 && file.exists("data/04_circulating_strain/WHO_ref.fasta")) {
-      allref_seqs <- readAAStringSet("data/04_circulating_strain/WHO_ref.fasta")
+    if (length(ref_ids) > 0 && file.exists(who_ref_path())) {
+      allref_seqs <- readAAStringSet(who_ref_path())
       ref_seqs <- allref_seqs[ref_ids]
     }
     output<-do.call(c,Filter(Negate(is.null),list(inputuser_seqset,ref_seqs)))
@@ -756,7 +765,7 @@ server <- function(input, output) {
       vaccine_strain <- readAAStringSet(input$vax_fastafiles$datapath) [1]
     } else {
       vax_id <- input$vaccine_strain
-      vacx <- readAAStringSet(paste0("data/02_vaccine_strain/",type,".fasta"))
+      vacx <- readAAStringSet(paste0("data/02_vaccine_strain/",current_subtype_raw(),".fasta"))
       vax_id_clean <- sub("^>", "", vax_id)
       vaccine_strain <- vacx[vax_id_clean]
     }
@@ -783,8 +792,8 @@ server <- function(input, output) {
     stripped <- sub("\\|unassigned$","",ant$type)
     is_selected <- stripped %in% names(multiseq_input())
     ant <- ant[is_selected | !duplicated(ant$type),]
-    ecount <- do.call(c,unname(lapply(per_virus, `[[`,"ecount")))
-    epi <- do.call(c,unname(lapply(per_virus,`[[`,"epi")))
+    ecount <- setNames(lapply(per_virus, function(x) x$ecount[[1]]), selected_names)
+    epi <- setNames(lapply(per_virus, function(x) x$epi[[1]]), selected_names)
     result <- list(ant=ant,ecount=ecount,epi=epi)
     
     result
@@ -851,6 +860,7 @@ server <- function(input, output) {
       demo_df$date[demo_df$group == "Selected reference"] <- ref_date
     }
     vax_label <- if (identical(input$vaxtype, "1")) input$vax_fastafiles$name else input$vaccine_strain
+    vax_labelnofasta <- tools::file_path_sans_ext(vax_label)
     p <- demo_df |> ggplot(aes(date,E,
                                color=group,shape=group,
                                text = paste(
@@ -869,7 +879,7 @@ server <- function(input, output) {
         date_breaks = "3 month",
         date_labels = "%Y-%m"
       )+
-      labs(color = "", shape = "", title = paste0("Vaccine Efficacy of ", vax_label, " against input and circulating viruses"))+
+      labs(color = "", shape = "", title = paste0("Vaccine Efficacy of ", vax_labelnofasta, " against input and circulating viruses"))+
       ylab("Vaccine efficacy (x100 for %)")+
       xlab("Date (Year-month)")+
       theme_minimal()+
@@ -913,9 +923,9 @@ server <- function(input, output) {
   plot_epitope_ratio_user_object <- reactive ({
     req(result_ready(),input$selected_virus) 
     strain <- paste0(input$selected_virus, "|unassigned")
-    dx <- pred()$ecount[strain][[1]]
-    props <- as.numeric(dx$mutations)
-    den <- as.numeric(dx$length)
+    dx <- pred()$ecount[[input$selected_virus]]
+    props <- as.numeric(unlist(dx$mutations))
+    den <- as.numeric(unlist(dx$length))
     if (length(den) != length(props) || all(is.na(den)) || all(den == 1, na.rm = TRUE)) {
       epitope_ranges <- switch(current_subtype(),"H1N1"=H1N1_idx,"H3N2"=H3N2_idx,"VIC"  = VIC_idx)
       den <- sapply(as.character(dx$epitopes), function(e) {
@@ -950,7 +960,7 @@ server <- function(input, output) {
   plot_epitope_user_object <- reactive ({
     req(result_ready(),input$selected_virus) 
     strain <- paste0(input$selected_virus, "|unassigned")
-    dx <- pred()$ecount[strain][[1]]
+    dx <- pred()$ecount[[input$selected_virus]]
     # Plot
     plot_ly(
       x = as.character(dx$epitopes),
@@ -1034,7 +1044,7 @@ server <- function(input, output) {
       vaccine_AA <- readAAStringSet(input$vax_fastafiles$datapath) [1]
     } else {
       vaxid_clean <- sub("^>","",input$vaccine_strain)
-      vaccine_AA <- readAAStringSet(paste0("data/02_vaccine_strain/",current_subtype(),".fasta"))[vaxid_clean]
+      vaccine_AA <- readAAStringSet(paste0("data/02_vaccine_strain/",current_subtype_raw(),".fasta"))[vaxid_clean]
     }
     names(vaccine_AA) <- "Selected vaccine"
     
@@ -1082,14 +1092,8 @@ server <- function(input, output) {
   mismatches <- reactive({
     req(input$selected_virus)
     aligned <- msa_align()
-    user_input <- strsplit(as.character(aligned[[input$selected_virus]]),"")[[1]]
-    vaccine <- strsplit(as.character(aligned[["Selected vaccine"]]),"")[[1]]
-    vax_pos <- cumsum(vaccine != "-")
-    changes <- vaccine[vaccine != user_input]
-    if (length(changes) == 0){
-      return("All amino acids identical")
-    }
-    paste0(vaccine[vaccine != user_input], vax_pos[vaccine != user_input], user_input[vaccine != user_input], collapse = ", ")
+    selected_virus <- input$selected_virus
+    compute_mismatches(aligned, selected_virus)
   })
   
   output$mismatches <- renderText({
@@ -1097,51 +1101,11 @@ server <- function(input, output) {
   })
   
   mismatch_loc <- reactive ({
-    if (current_subtype() == "H1N1") {
-      A<-c(141,142,143,162,163,171,172,173,174,177,180)#Technically Sa; Or 141:143,171:180
-      B<-c(170,173,185,186,190,202,206,210,211,212)#Technically Sb; Or 170:173,202:212
-      C<-c(186,187,188,189,190,220,222,223,224,225,237,252,253,255,256,257)#Technically Ca1; shifted by +17 in accordance to Meng et al from c(169, 170, 171, 172, 173,203,205,206,207,208,220,235,236,238,239,240)
-      D<-c(137,138,141,151,154,156,157,158,159,200,222,238)#Technically Ca2; Or 151:159,238
-      E<-c(90:94)#Technically Cb; shifted from 73:77 in accordance to Meng et al by +17
-    } else if (current_subtype()  == "H3N2") {
-      A <- c(122,128,44,96,57,124,129,45,102,59,126,155,46,103,62,130,156,47,117,63,131,157,48,121,67)#Epitope A
-      B <- c(132,158,50,167,75,133,159,51,170,78,135,160,53,171,80,137,163,54,172,81,138,165,273,173,82)#Epitope B
-      C <- c(140,186,275,174,83,142,187,276,175,86,143,188,278,176,87,144,189,279,177,88,145,190,280,179,91)#Epitope C
-      D <- c(146,192,294,182,92,150,193,297,201,94,152,194,299,203,109,168,196,300,207,260,197,304,208,261)#Epitope D
-      E <- c(198,305,209,262,307,212,265,308,213,309,214,310,215,311,216,312,217,218,219,226,227,228,229,230,238,240,242,244,246,247,248)#Epitope E
-    } else {
-      A <- c(121,122,123,125,126,134,135,136,137,139,141,142,144,146,147,148,149,150,151,155,157,177)
-      B <- c(127,129,133,160,161,162,163,164,165,166,168,172,174,196,197,198,199,200,202,203,204,206,207,208,209)
-      C <- c(34,35,36,37,38,39,40,289,291,292,293,294,309,315,317,318,320,321,323,324,325,326,327)
-      D <- c(93,101,102,116,120,176,179,180,182,183,184,185,186,187,188,190,212,214,218,219,220,223,224,225,226,227,228,229,230,233,242,243,244,245,246,254,255,256,257,258)
-      E <- c(42,44,48,56,58,59,63,71,73,75,77,78,79,80,83,84,85,88,89,91,108,273,276,277,280)
-    }
     req(input$selected_virus)
     aligned <- msa_align()
-    user_input <- strsplit(as.character(aligned[[input$selected_virus]]),"")[[1]]
-    vaccine <- strsplit(as.character(aligned[["Selected vaccine"]]),"")[[1]]
-    vax_pos <- cumsum(vaccine != "-")
-    changes <- (vaccine != user_input) & (vaccine != "-") & (user_input != "-")
-    mismatch_posit <- vax_pos[changes]
-    vax_posaa <- vaccine[changes]
-    user_posaa <- user_input[changes]
-    epitopes <- sapply(mismatch_posit, function(p) {
-      if (p %in% A) return ("A")
-      if (p %in% B) return ("B")
-      if (p %in% C) return ("C")
-      if (p %in% D) return ("D")
-      if (p %in% E) return ("E")
-      return ("Other")
-    })
-    mutation_asStrings <- paste0(vax_posaa,mismatch_posit,user_posaa)
-    mutations_list <- list()
-    for (epitope in c("A","B","C","D","E","Other")) {
-      epitope_mutations <- mutation_asStrings[epitopes == epitope]
-      if (length(epitope_mutations) > 0) {
-        mutations_list <- c(mutations_list, paste0("Mutations at epitope ", epitope, ": ", paste(epitope_mutations, collapse = ", ")))
-      }
-    }
-    paste(mutations_list, collapse = "\n")
+    selected_virus <- input$selected_virus
+    subtype <- current_subtype()
+    compute_mismatch_loc(aligned, selected_virus, subtype)
   })
   
   
@@ -1470,68 +1434,128 @@ server <- function(input, output) {
   output$export = downloadHandler(
     filename = function() {"report.pdf"},
     content = function(file) {
-      demo_df <- pred()$ant
-      demo_df$group <- ifelse(grepl("\\|unassigned$", demo_df$type),"sample","Circulating strains")
       
-      E <- round(unique(0.53-demo_df[demo_df$type == clicked_strain_user(),2]),3)*100
-      result <- E
-      #result <- if (E <= 100) E else 100
-      if (current_subtype() == "H1N1") {
-        max_score = "0.53 (53%)"
-      } else if (current_subtype() == "H3N2") {
-        max_score = "0.47 (47%)"
-      } else {
-        max_score = "0.68 (68%)"
-      }
-      vax_label <- if (identical(input$vaxtype, "1")) input$vax_fastafiles$name else input$vaccine_strain
-      demo_report_user_raw <- paste0("Vaccine efficacy of ",clicked_strain_user(),
-                                     " compared with ", vax_label," strain is reduced by ",result," percent
-           \nNote: don't be alarmed by the low percentage, the maximum efficacy ie. a perfect match is ", max_score,".\n\nAmino Acid Differences/Mismatches: ",mismatches(), ".\n\nSorted Amino Acid Differences/Mismatches by Epitope:\n",mismatch_loc())
-      demo_report_user_text <- paste(sapply(strsplit(demo_report_user_raw, "\n")[[1]], function(line) stringr::str_wrap(line, width=80)), collapse="\n")
-      text_page <- magick::image_blank(width = 800, height = 1200, color = "white")
-      text_page <- magick::image_annotate(text_page, demo_report_user_text, size=14, font="Courier", gravity="northwest", location="+40+40")
-      aligned <- alignment_prep()
-      align1 <- strsplit(as.character(aligned[[1]]),"")[[1]]
-      align2 <- strsplit(as.character(aligned[[2]]),"")[[1]]
-      length_align <- length(align1)
-      identical_align <- sum(align1 == align2 & align1 != "-")
-      gap_align <- sum(align1 == "-" | align2 == "-")
-      header <- sprintf("Identity: %d/%d (%d%%)  |  Gaps: %d/%d (%d%%)\n\n", identical_align, length_align, round(identical_align/length_align*100), gap_align, length_align, round(gap_align/length_align*100))
-      results <- character(0)
-      position1 <- 1
-      position2 <- 1
-      width<- 60
-      for (i in seq(1, length_align, by = width)) {
-        end_index <- min(i + width - 1, length_align)
-        c1 = align1[i:end_index]
-        c2 = align2[i:end_index]
-        len1 = sum(c1 != "-")
-        len2 = sum(c2 != "-")
-        start1 <-position1
-        end1 <- if (len1 > 0) position1 + len1 -1 else position1
-        start2 <-position2
-        end2 <- if (len2 > 0) position2 + len2 -1 else position2
-        if (len1 > 0) position1 <- end1 + 1
-        if (len2 > 0) position2 <- end2 +1
-        symbols <- ifelse(c1 == "-" | c2 == "-", " ", ifelse(c1 == c2, "|", "+"))
-        query_line <-sprintf("Query   %-4d %s %d", start1, paste(c1, collapse=""), end1)
-        match_line <-sprintf("             %s", paste(symbols, collapse=""))
-        subject_line <-sprintf("Subject %-4d %s %d", start2, paste(c2, collapse=""), end2)
-        results <- c(results, query_line, match_line, subject_line, "")
-      }
-      alignment_text <-paste0(header, paste(results, collapse="\n"))
-      alignment_page <-magick::image_blank(width = 800, height = 1200, color = "white")
-      alignment_page <- magick::image_annotate(alignment_page, alignment_text, size=14, font="Courier", gravity="northwest", location="+40+40")
       antigenicityplot_path <- tempfile(fileext = ".png")
-      epitopeplot_path <- tempfile(fileext = ".png")
       ggplot2::ggsave(filename=antigenicityplot_path, plot=plot_antigenicity_user_object()$raw, width=11.7, height=8.3,dpi=300)
-      plotly::save_image(plot_epitope_user_object(), epitopeplot_path, width = 351, height = 248, scale = 2, format="png")
-      merged_plot_page <- magick::image_blank(width = 800, height = 1200, color = "white")
+      antigenicityplot_page <- magick::image_blank(width = 800, height = 1200, color = "white")
       antigen_plot_image <- magick::image_resize(magick::image_read(antigenicityplot_path), "800x600") 
-      epitope_plot_image <- magick::image_resize(magick::image_read(epitopeplot_path), "800x600")
-      merged_plot_page <- magick::image_composite(merged_plot_page, antigen_plot_image, gravity="northwest")
-      merged_plot_page <- magick::image_composite(merged_plot_page, epitope_plot_image, gravity="northwest", offset = "+0+600")
-      all_pages <- c(text_page, alignment_page, merged_plot_page)
+      antigenicityplot_page <- magick::image_composite(antigenicityplot_page, antigen_plot_image, gravity="northwest",offset="+0+50")
+      all_pages <- antigenicityplot_page
+      
+      virus_names <- names(multiseq_input())
+      aligned_msa <- msa_align()
+      vax_label <- if (identical(input$vaxtype, "1")) input$vax_fastafiles$name else input$vaccine_strain
+      vax_labelnofasta <- tools::file_path_sans_ext(vax_label)
+      
+      max_score <- switch(current_subtype(), "H1N1"="0.53 (53%)","H3N2"="0.47 (47%)", "0.68 (68%)")
+      
+      for (virus in virus_names) {
+        demo_df <- pred()$ant
+        demo_df$group <- ifelse(grepl("\\|unassigned$", demo_df$type),"sample","Circulating strains")
+        
+        E <- round(unique(0.53-demo_df[demo_df$type == virus,2]),3)*100
+        
+        demo_report_user_raw <- paste0("Vaccine efficacy of ",virus,
+                                       " compared with ", vax_labelnofasta," strain is reduced by ",E," percent
+           \nNote: don't be alarmed by the low percentage, the maximum efficacy ie. a perfect match is ", max_score,".\n\nAmino Acid Differences/Mismatches: ",
+                                       compute_mismatches(aligned_msa,virus), ".\n\nSorted Amino Acid Differences/Mismatches by Epitope:\n",
+                                       compute_mismatch_loc(aligned_msa, virus, current_subtype()))
+        
+        demo_report_user_text <- paste(sapply(strsplit(demo_report_user_raw, "\n")[[1]], function(line) stringr::str_wrap(line, width=80)), collapse="\n")
+        text_page <- magick::image_blank(width = 800, height = 1200, color = "white")
+        text_page <- magick::image_annotate(text_page, demo_report_user_text, size=14, font="Courier", gravity="northwest", location="+40+40")
+        all_pages <- c(all_pages, text_page)
+        
+        align1 <- strsplit(as.character(aligned_msa[[virus]]),"")[[1]]
+        align2 <- strsplit(as.character(aligned_msa[["Selected vaccine"]]),"")[[1]]
+        length_align <- length(align1)
+        identical_align <- sum(align1 == align2 & align1 != "-")
+        gap_align <- sum(align1 == "-" | align2 == "-")
+        header <- sprintf("Alignment: %s vs %s\n\nIdentity: %d/%d (%d%%)  |  Gaps: %d/%d (%d%%)\n\n", virus, vax_label, identical_align, length_align, round(identical_align/length_align*100), gap_align, length_align, round(gap_align/length_align*100))
+        results <- character(0)
+        position1 <- 1
+        position2 <- 1
+        width<- 60
+        for (i in seq(1, length_align, by = width)) {
+          end_index <- min(i + width - 1, length_align)
+          c1 = align1[i:end_index]
+          c2 = align2[i:end_index]
+          len1 = sum(c1 != "-")
+          len2 = sum(c2 != "-")
+          start1 <-position1
+          end1 <- if (len1 > 0) position1 + len1 -1 else position1
+          start2 <-position2
+          end2 <- if (len2 > 0) position2 + len2 -1 else position2
+          if (len1 > 0) position1 <- end1 + 1
+          if (len2 > 0) position2 <- end2 +1
+          symbols <- ifelse(c1 == "-" | c2 == "-", " ", ifelse(c1 == c2, "|", "+"))
+          query_line <-sprintf("Query   %-4d %s %d", start1, paste(c1, collapse=""), end1)
+          match_line <-sprintf("             %s", paste(symbols, collapse=""))
+          subject_line <-sprintf("Subject %-4d %s %d", start2, paste(c2, collapse=""), end2)
+          results <- c(results, query_line, match_line, subject_line, "")
+        }
+        alignment_text <-paste0(header, paste(results, collapse="\n"))
+        alignment_page <-magick::image_blank(width = 800, height = 1200, color = "white")
+        alignment_page <- magick::image_annotate(alignment_page, alignment_text, size=14, font="Courier", gravity="northwest", location="+40+40")
+        all_pages <- c(all_pages, alignment_page)
+        
+        strain <- paste0(virus, "|unassigned")
+        dx <- pred()$ecount[[virus]]
+        if (is.null(dx)) next
+        props <- as.numeric(dx$mutations)
+        den <- as.numeric(dx$length)
+        if (length(den) != length(props) || all(is.na(den)) || all(den == 1, na.rm = TRUE)) {
+          epitope_ranges <- switch(current_subtype(),"H1N1"=H1N1_idx,"H3N2"=H3N2_idx,"VIC"  = VIC_idx)
+          den <- vapply(as.character(dx$epitopes), function(e) {
+            r <- epitope_ranges[[e]]
+            if (!is.null(r)) length(unique(r)) else 1L
+          }, numeric(1))
+        }
+        ep_plot <- plot_ly(
+          x = as.character(dx$epitopes),
+          y = as.numeric(dx$mutations),
+          customdata = as.character(dx$epitopes),
+          type = 'bar',
+          marker = list(color = '#4C78A8')
+        ) |>
+          layout(title = list(text = paste0("Number of Mutations per Epitope<br>", gsub("(.{50})(?=.)", "\\1<br>", virus, perl = TRUE)),font = list(size = 12)),
+                 margin = list(t = 100),
+                 xaxis = list(title = "Epitope"),
+                 yaxis = list(title = "Number of Mutations"),
+                 plot_bgcolor = '#ffffff',   # plot area white
+                 paper_bgcolor = '#ffffff',  # outside plot white
+                 font = list(size = 12),
+                 bargap = 0.3
+                 )
+        er_plot <- plot_ly(
+          x = as.character(dx$epitopes),
+          y = props/den,
+          customdata = as.character(dx$epitopes),
+          type = 'bar',
+          marker = list(color = '#4C78A8')
+        ) |>
+          layout(title=list(text=paste0("Proportion of Mutations per Epitope<br>", gsub("(.{50})(?=.)", "\\1<br>", virus, perl = TRUE)),font = list(size = 12)),
+                 margin = list(t = 100),
+                 xaxis = list(title = "Epitope"),
+                 yaxis = list(title = "Proportion per epitope"),
+                 plot_bgcolor = '#ffffff',   # plot area white
+                 paper_bgcolor = '#ffffff',  # outside plot white
+                 font = list(size = 12),
+                 bargap = 0.3
+                 )
+        
+        ep_path <- tempfile(fileext = ".png")
+        er_path <- tempfile(fileext = ".png")
+        plotly::save_image(ep_plot, ep_path, width = 800, height = 500, scale = 2, format="png")
+        plotly::save_image(er_plot, er_path, width = 800, height = 500, scale = 2, format="png")
+        merged_plot_page <- magick::image_blank(width = 800, height = 1200, color = "white")
+        epitope_plot_image <- magick::image_resize(magick::image_read(ep_path), "800x500")
+        epitoperatio_plot_image <- magick::image_resize(magick::image_read(er_path), "800x500")
+        merged_plot_page <- magick::image_composite(merged_plot_page, epitope_plot_image, gravity="northwest")
+        merged_plot_page <- magick::image_composite(merged_plot_page, epitoperatio_plot_image, gravity="northwest",offset = "+0+600")
+        all_pages <- c(all_pages, merged_plot_page)
+      }
+      
       magick::image_write(all_pages, path = file, format = "pdf")
     },
     contentType = "application/pdf"

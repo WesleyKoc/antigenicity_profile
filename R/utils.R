@@ -207,3 +207,61 @@ predict_antigenicity <- function(sample_AA, header, vax_strain, cir_strain, type
   
   result <- list(ant=df_final,ecount=count_epitope_filtered,epi=epitope_idx_filtered)
 }
+
+compute_mismatches <- function(aligned,virus) {
+  user_input <- strsplit(as.character(aligned[[virus]]),"")[[1]]
+  vaccine <- strsplit(as.character(aligned[["Selected vaccine"]]),"")[[1]]
+  vax_pos <- cumsum(vaccine != "-")
+  changes <- vaccine[vaccine != user_input]
+  if (length(changes) == 0){
+    return("All amino acids identical")
+  }
+  paste0(vaccine[vaccine != user_input], vax_pos[vaccine != user_input], user_input[vaccine != user_input], collapse = ", ")
+}
+
+compute_mismatch_loc <- function(aligned,virus,subtype) {
+  if (subtype == "H1N1") {
+    A<-c(141,142,143,162,163,171,172,173,174,177,180)#Technically Sa; Or 141:143,171:180
+    B<-c(170,173,185,186,190,202,206,210,211,212)#Technically Sb; Or 170:173,202:212
+    C<-c(186,187,188,189,190,220,222,223,224,225,237,252,253,255,256,257)#Technically Ca1; shifted by +17 in accordance to Meng et al from c(169, 170, 171, 172, 173,203,205,206,207,208,220,235,236,238,239,240)
+    D<-c(137,138,141,151,154,156,157,158,159,200,222,238)#Technically Ca2; Or 151:159,238
+    E<-c(90:94)#Technically Cb; shifted from 73:77 in accordance to Meng et al by +17
+  } else if (subtype  == "H3N2") {
+    A <- c(122,128,44,96,57,124,129,45,102,59,126,155,46,103,62,130,156,47,117,63,131,157,48,121,67)#Epitope A
+    B <- c(132,158,50,167,75,133,159,51,170,78,135,160,53,171,80,137,163,54,172,81,138,165,273,173,82)#Epitope B
+    C <- c(140,186,275,174,83,142,187,276,175,86,143,188,278,176,87,144,189,279,177,88,145,190,280,179,91)#Epitope C
+    D <- c(146,192,294,182,92,150,193,297,201,94,152,194,299,203,109,168,196,300,207,260,197,304,208,261)#Epitope D
+    E <- c(198,305,209,262,307,212,265,308,213,309,214,310,215,311,216,312,217,218,219,226,227,228,229,230,238,240,242,244,246,247,248)#Epitope E
+  } else {
+    A <- c(121,122,123,125,126,134,135,136,137,139,141,142,144,146,147,148,149,150,151,155,157,177)
+    B <- c(127,129,133,160,161,162,163,164,165,166,168,172,174,196,197,198,199,200,202,203,204,206,207,208,209)
+    C <- c(34,35,36,37,38,39,40,289,291,292,293,294,309,315,317,318,320,321,323,324,325,326,327)
+    D <- c(93,101,102,116,120,176,179,180,182,183,184,185,186,187,188,190,212,214,218,219,220,223,224,225,226,227,228,229,230,233,242,243,244,245,246,254,255,256,257,258)
+    E <- c(42,44,48,56,58,59,63,71,73,75,77,78,79,80,83,84,85,88,89,91,108,273,276,277,280)
+  }
+  
+  user_input <- strsplit(as.character(aligned[[virus]]),"")[[1]]
+  vaccine <- strsplit(as.character(aligned[["Selected vaccine"]]),"")[[1]]
+  vax_pos <- cumsum(vaccine != "-")
+  changes <- (vaccine != user_input) & (vaccine != "-") & (user_input != "-")
+  mismatch_posit <- vax_pos[changes]
+  vax_posaa <- vaccine[changes]
+  user_posaa <- user_input[changes]
+  epitopes <- sapply(mismatch_posit, function(p) {
+    if (p %in% A) return ("A")
+    if (p %in% B) return ("B")
+    if (p %in% C) return ("C")
+    if (p %in% D) return ("D")
+    if (p %in% E) return ("E")
+    return ("Other")
+  })
+  mutation_asStrings <- paste0(vax_posaa,mismatch_posit,user_posaa)
+  mutations_list <- list()
+  for (epitope in c("A","B","C","D","E","Other")) {
+    epitope_mutations <- mutation_asStrings[epitopes == epitope]
+    if (length(epitope_mutations) > 0) {
+      mutations_list <- c(mutations_list, paste0("Mutations at epitope ", epitope, ": ", paste(epitope_mutations, collapse = ", ")))
+    }
+  }
+  paste(mutations_list, collapse = "\n")
+}
