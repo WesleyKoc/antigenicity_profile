@@ -71,8 +71,7 @@ ui <- fluidPage(
   tabsetPanel(type = "pills",
               tabPanel("Demo",
                        tags$style(HTML("body {margin-right: 150px;margin-left: 150px;margin-bottom: 150px;}")),
-                       fluidRow(tags$p("Welcome to <name_pending>! A tool for testing if your influenza virus strain works with current vaccine strains in circulation!"),
-                                tags$a(href="https://www.youtube.com/watch?v=9XDaVNsC_4g", "Click here for a youtube demo of the app!")),
+                       fluidRow(tags$p("Welcome to <name_pending>! A tool for testing if your influenza virus strain works with current vaccine strains in circulation!")),
                        fluidRow(
                          column(
                            width = 12,
@@ -96,8 +95,8 @@ ui <- fluidPage(
                                     selectInput(inputId = "protein_file",
                                                 label = "Choose Protein Model to Visualise Hemagglutinin Mutations On:",
                                                 list("H1N1" = "3LZG",
-                                                     "H3N2" = "6CEX",
-                                                     "Influenza B" = "3BT6"),
+                                                     "H3N2" = "4WE9",
+                                                     "Influenza B" = "4FQM"),
                                                 width = 999),
                                     r3dmolOutput("mol", height = "500px"),
                                     br(),

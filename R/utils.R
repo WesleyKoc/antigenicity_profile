@@ -145,8 +145,8 @@ predict_antigenicity <- function(sample_AA, header, vax_strain, cir_strain, type
     # The simple linear model for antigenicity prediction
     # You might want to refine model later
     ##############################################################################
-    mostdiverge_epitope <- names(which.max(sapply(idx_sub, length)))
-    Pepitope <- sum(score)/length(epitope[[mostdiverge_epitope]])    
+    mostdiverge_epitope <- names(which.max(sapply(names(idx_sub), function(g) {length(idx_sub[[g]]) / length(epitope[[g]])})))
+    Pepitope <- length(idx_sub[[mostdiverge_epitope]])/length(epitope[[mostdiverge_epitope]])    
     if (type == "H1N1") {
       E <- -1.19*Pepitope+0.53
       
